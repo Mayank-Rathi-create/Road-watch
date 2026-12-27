@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Civic-Connect</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏙️</text></svg>">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <main class="container">
+      <h1 class="app-title">Civic Connect</h1>
+
+      <!-- Tabs -->
+      <nav class="tabs" role="tablist" aria-label="Civic Connect sections">
+        <button type="button" class="tab-btn active" role="tab" aria-selected="true" data-tab="report">Report</button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="map">Map</button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="track">Track</button>
+      </nav>
+
+      <!-- REPORT TAB -->
+      <section id="tab-report" class="tab-panel active" role="tabpanel">
+        <!-- Confirmation view (shown after submission) -->
+        <div id="report-confirmation" class="hidden">
+          <div id="confirm-success" class="alert alert-success"></div>
+          <div id="confirm-sla" class="alert alert-info"></div>
+          <div id="confirm-auth-card" class="hidden"></div>
+          <div id="confirm-mailto-wrap" class="hidden">
+            <p class="mailto-line"><a id="confirm-mailto-link" href="#"></a></p>
+            <p class="caption">Your email app opens with the formal complaint pre-filled for this municipal office. Attach the photo before sending.</p>
+          </div>
+          <div id="confirm-no-auth" class="alert alert-info hidden">
+            No authority email was entered, so nothing has been sent.
+          </div>
+          <button type="button" id="btn-report-another" class="btn btn-secondary">Report another problem.</button>
+        </div>
+
+        <!-- Report form view -->
+        <form id="report-form" novalidate>
+          <h2 class="subheader">Report a problem</h2>
+          <p class="caption">Potholes, garbage, streetlights, drainage and other civic issues. About a minute.</p>
+
+          <!-- 1. Category -->
+          <div class="field-group">
+            <label for="category-select" class="field-label">1. What is the problem?</label>
+            <select id="category-select" name="category" class="input">
+              {% for cat in categories %}
+              <option value="{{ cat }}">{{ cat }}</option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <!-- 2. Photo -->
+          <div class="field-group">
+            <label for="photo-input" class="field-label">2. Photo</label>
+            <div class="upload-box" id="upload-box">
+              <div class="upload-box-left">
+                <div class="upload-title">Drag and drop file here</div>
+                <div class="upload-sub">Limit 10MB per file • JPG, JPEG, PNG, WEBP</div>
+              </div>
+              <label for="photo-input" class="btn btn-secondary btn-compact upload-browse">Browse files</label>
+              <input id="photo-input" name="photo" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" class="sr-only">
+            </div>
+            <div id="photo-file-info" class="file-chip hidden">
+              <span id="photo-file-name"></span>
+              <button type="button" id="btn-clear-photo" class="chip-close" aria-label="Remove photo">&times;</button>
+            </div>
+            <div id="photo-preview-wrap" class="photo-preview-wrap hidden">
+              <img id="photo-preview" alt="Uploaded complaint photo preview" width="260">
+            </div>
+          </div>
+
+          <!-- 3. Location -->
+          <div class="field-group">
+            <p class="step-heading"><strong>3. Location</strong></p>
+            <p class="caption">Tap the target icon to use your current location. Your browser will ask for permission.</p>
+
+            <div class="gps-row">
+              <button type="button" id="btn-gps" class="gps-btn" title="Use my current location" aria-label="Use my current location">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="12" cy="12" r="4"></circle>
+                  <line x1="12" y1="2" x2="12" y2="6"></line>
+                  <line x1="12" y1="18" x2="12" y2="22"></line>
+                  <line x1="2" y1="12" x2="6" y2="12"></line>
+                  <line x1="18" y1="12" x2="22" y2="12"></line>
+                </svg>
+              </button>
+              <span id="gps-status" class="caption inline-status"></span>
+            </div>
+
+            <div class="field-group compact-top">
+              <label for="address-input" class="field-label">Address or landmark</label>
+              <input id="address-input" name="address" type="text" class="input" autocomplete="street-address">
+            </div>
+
+            <div id="addr-msg" class="alert hidden"></div>
+
+            <div id="fill-addr-wrap" class="hidden">
+              <button type="button" id="btn-fill-addr" class="btn btn-secondary">Fill address from the pin on the map</button>
+            </div>
+
+            <p class="caption map-hint">Or click the map to drop a pin, or enter coordinates below.</p>
+            <div id="picker-map" class="map-frame map-picker"></div>
+
+            <div class="grid-2">
+              <div class="field-group">
+                <label for="lat-input" class="field-label">Latitude</label>
+                <input id="lat-input" name="lat" type="number" step="0.00001" value="0.00000" class="input">
+              </div>
+              <div class="field-group">
+                <label for="lng-input" class="field-label">Longitude</label>
+                <input id="lng-input" name="lng" type="number" step="0.00001" value="0.00000" class="input">
+              </div>
+            </div>
+
+            <div id="dup-warning" class="hidden">
+              <div id="dup-warning-text" class="alert alert-warning"></div>
+              <button type="button" id="btn-upvote-dup" class="btn btn-secondary">Upvote it instead</button>
+              <div id="dup-upvote-success" class="alert alert-success hidden">Thanks, your upvote was added.</div>
+            </div>
+          </div>
+
+          <!-- 4. Date and time -->
+          <div class="field-group">
+            <p class="step-heading"><strong>4. Date and time</strong></p>
+            <div class="grid-3">
+              <div>
+                <label for="date-input" class="field-label">Date</label>
+                <input id="date-input" name="date" type="date" class="input" value="{{ today_iso }}" max="{{ today_iso }}">
+              </div>
+              <div>
+                <label for="time-input" class="field-label">Time</label>
+                <input id="time-input" name="time" type="time" class="input" value="{{ current_time }}">
+              </div>
+              <div>
+                <label for="severity-select" class="field-label">Severity</label>
+                <select id="severity-select" name="severity" class="input">
+                  {% for sev in severities %}
+                  <option value="{{ sev }}" {% if sev == "Medium" %}selected{% endif %}>{{ sev }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+            </div>
+            <div id="sla-banner" class="alert alert-info"></div>
+          </div>
+
+          <!-- Notes -->
+          <div class="field-group">
+            <label for="notes-input" class="field-label">Notes (optional)</label>
+            <textarea id="notes-input" name="notes" class="input textarea"></textarea>
+          </div>
+
+          <!-- 5. Municipal Authority & Contact -->
+          <div class="field-group">
+            <p class="step-heading"><strong>5. Municipal Authority &amp; Contact</strong></p>
+
+            <div id="auth-empty-info" class="alert alert-info">
+              📍 Select or enter your location in step 3 above (via GPS, map pin, or address) to automatically determine the nearest municipal office email.
+            </div>
+
+            <div id="auth-detected-wrap" class="hidden">
+              <div id="auth-card-container"></div>
+
+              <div class="grid-2 auth-actions">
+                <button type="button" id="btn-redetect" class="btn btn-secondary btn-full">🔄 Re-detect nearest office</button>
+                <details class="expander" id="choose-auth-expander">
+                  <summary>🏛️ Choose other civic body</summary>
+                  <div class="expander-body">
+                    <p class="caption">Select from major municipal authorities across India:</p>
+                    <label for="auth-search-input" class="field-label">Filter by city / authority</label>
+                    <input id="auth-search-input" type="text" class="input" placeholder="e.g. Mumbai, Pune, Delhi">
+                    <div id="auth-search-results" class="auth-search-list"></div>
+                  </div>
+                </details>
+              </div>
+
+              <details class="expander hidden" id="alt-emails-expander">
+                <summary>Show alternative department emails for this authority</summary>
+                <div class="expander-body">
+                  <p id="alt-emails-caption" class="caption"></p>
+                  <div id="alt-emails-list" class="alt-emails-list"></div>
+                </div>
+              </details>
+            </div>
+
+            <div class="grid-2 contact-row">
+              <div>
+                <label for="authority-email-input" class="field-label">
+                  Authority email
+                  <span class="help-dot" title="Auto-filled with the nearest municipality office email once location is provided. You can also edit it manually.">?</span>
+                </label>
+                <input id="authority-email-input" name="authority_email" type="text" class="input" placeholder="Auto-detected once location is selected">
+              </div>
+              <div>
+                <label for="contact-input" class="field-label">Your email or phone</label>
+                <input id="contact-input" name="contact" type="text" class="input">
+              </div>
+            </div>
+          </div>
+
+          <div id="form-errors"></div>
+
+          <button type="submit" id="btn-submit-report" class="btn btn-primary btn-full">Submit report</button>
+        </form>
+      </section>
+
+      <!-- MAP TAB -->
+      <section id="tab-map" class="tab-panel" role="tabpanel">
+        <h2 class="subheader">Reports map</h2>
+        <div class="field-group">
+          <label for="map-filter-select" class="field-label">Show</label>
+          <select id="map-filter-select" class="input">
+            <option value="All problems">All problems</option>
+            {% for cat in categories %}
+            <option value="{{ cat }}">{{ cat }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="metrics-grid">
+          <div class="metric-card">
+            <div class="metric-label">Total</div>
+            <div class="metric-value" id="metric-total">0</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-label">Open</div>
+            <div class="metric-value" id="metric-open">0</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-label">Overdue</div>
+            <div class="metric-value" id="metric-overdue">0</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-label">Resolved</div>
+            <div class="metric-value" id="metric-resolved">0</div>
+          </div>
+        </div>
+
+        <div id="overview-map" class="map-frame map-overview"></div>
+        <p class="caption">Red: submitted. Orange: in progress. Green: resolved.</p>
+
+        <p class="step-heading recent-heading"><strong>Recent reports</strong></p>
+        <div id="recent-reports-list"></div>
+      </section>
+
+      <!-- TRACK TAB -->
+      <section id="tab-track" class="tab-panel" role="tabpanel">
+        <h2 class="subheader">Track a complaint</h2>
+        <div class="field-group">
+          <label for="track-ref-input" class="field-label">Reference number</label>
+          <input id="track-ref-input" type="text" class="input" placeholder="CC-2026-123456" autocomplete="off">
+        </div>
+        <div id="track-result"></div>
+      </section>
+
+      <hr class="divider">
+      <p class="caption footer-caption">Demo build: data is stored on this machine only.</p>
+    </main>
+  </div>
+
+  <script>
+    window.CIVIC_CONFIG = {{ config | tojson }};
+  </script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script src="/static/app.js"></script>
+</body>
+</html>

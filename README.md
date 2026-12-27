@@ -1,6 +1,6 @@
 # Civic-Connect: Civic Problem & Pothole Reporting App
 
-Civic-Connect is a web application built with Python and Streamlit that enables citizens to report civic problems (potholes, garbage, broken streetlights, water leakages, drainage blockages) in about a minute and track each complaint until resolution.
+Civic-Connect is a web application built with Python, Starlette, and Leaflet.js that enables citizens to report civic problems (potholes, garbage, broken streetlights, water leakages, drainage blockages) in about a minute and track each complaint until resolution.
 
 Many municipal reporting systems suffer from cumbersome forms, lack of duplicate detection, and opaque status updates. Civic-Connect provides an intuitive, guided workflow: attach a photo, verify location and timestamp, and submit.
 
@@ -28,9 +28,10 @@ Many municipal reporting systems suffer from cumbersome forms, lack of duplicate
 
 | Component | Library / Service |
 |---|---|
-| Web Framework | [Streamlit](https://streamlit.io/) |
-| Mapping & Visualization | [Folium](https://python-visualization.github.io/folium/), [streamlit-folium](https://github.com/randyzwitch/streamlit-folium) |
-| Geolocation | [streamlit-geolocation](https://github.com/skrawcz/streamlit-geolocation) |
+| Web Framework | [Starlette](https://www.starlette.io/) + [Uvicorn](https://www.uvicorn.org/) |
+| Templates & Frontend | [Jinja2](https://jinja.palletsprojects.com/), HTML/CSS/JS |
+| Mapping & Visualization | [Leaflet.js](https://leafletjs.com/) (OpenStreetMap tiles) |
+| Geolocation | Browser Geolocation API |
 | Reverse Geocoding | [GeoPy](https://geopy.readthedocs.io/) (Nominatim / OpenStreetMap) |
 | Image Processing | [Pillow](https://python-pillow.org/) |
 | Environment & Config | [python-dotenv](https://github.com/theskumar/python-dotenv) |
@@ -85,8 +86,9 @@ pip install -r requirements.txt
 # Copy .env.example to .env and adjust if needed
 
 # 5. Launch the application
-streamlit run app.py
-# (or legacy alias: streamlit run Road_Watch.py)
+python app.py
+# (or: uvicorn app:app --host 127.0.0.1 --port 8501 --reload)
+# (or legacy alias: python Road_Watch.py)
 ```
 
 The app will be accessible at `http://localhost:8501`.
@@ -99,8 +101,8 @@ The app will be accessible at `http://localhost:8501`.
 Road-watch/
 ├── .env.example                 # Template for environment variables and API keys
 ├── .gitignore                   # Git exclusion rules for secrets, local reports, and uploads
-├── app.py                       # Primary Streamlit entrypoint
-├── Road_Watch.py                # Legacy launcher wrapper -> civic_connect.ui.run_app()
+├── app.py                       # Primary Starlette/Uvicorn entrypoint
+├── Road_Watch.py                # Legacy launcher wrapper
 ├── municipal_directory.py       # Legacy re-export wrapper -> civic_connect.municipalities
 ├── requirements.txt             # Python dependencies
 ├── README.md                    # Project documentation
@@ -111,15 +113,14 @@ Road-watch/
 │   ├── services.py              # Duplicate check, SLA/date math, formatting, mailto builder
 │   ├── geocoding.py             # Cached OpenStreetMap Nominatim forward/reverse geocoding
 │   ├── municipalities.py        # Nearest municipal office locator and search logic
+│   ├── web.py                   # Starlette routes, JSON API, and Uvicorn runner
 │   ├── data/
 │   │   └── municipalities.json  # Directory of municipal authorities across India
-│   └── ui/
-│       ├── __init__.py          # Page setup and tab orchestration (run_app)
-│       ├── state.py             # Session state defaults and pin/authority sync helpers
-│       ├── styles.py            # Background CSS and reusable HTML cards
-│       ├── report_tab.py        # Report submission workflow
-│       ├── map_tab.py           # Interactive overview map and recent reports list
-│       └── track_tab.py         # Complaint lookup and status timeline
+│   ├── templates/
+│   │   └── index.html           # Single-page UI template (Report, Map, Track tabs)
+│   └── static/
+│       ├── styles.css           # Dark theme matching the original layout
+│       └── app.js               # Interactive Leaflet maps, GPS, validation, and API wiring
 ├── assets/                      # Static media assets
 │   └── background.png           # AI detection road background wallpaper
 └── uploads/                     # Directory for processed report photos (tracked via .gitkeep)

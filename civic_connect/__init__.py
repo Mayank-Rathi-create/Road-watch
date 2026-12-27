@@ -6,4 +6,5 @@ __all__ = [
     "municipalities",
     "services",
     "storage",
+    "web",
 ]

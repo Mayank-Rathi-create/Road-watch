@@ -1,25 +1,40 @@
-"""OpenStreetMap Nominatim geocoding helpers with Streamlit caching."""
+"""OpenStreetMap Nominatim geocoding helpers with thread-safe in-memory caching."""
 
+import threading
+import time
 from typing import Any, Dict, Optional, Tuple
 
-import streamlit as st
 from geopy.geocoders import Nominatim
 
 from civic_connect.config import NOMINATIM_UA
+
+_CACHE_TTL_SECONDS = 3600
+_cache_lock = threading.Lock()
+_reverse_cache: Dict[Tuple[float, float], Tuple[float, str, Dict[str, Any]]] = {}
 
 
 def _get_geolocator() -> Nominatim:
     return Nominatim(user_agent=NOMINATIM_UA, timeout=8)
 
 
-@st.cache_data(show_spinner=False, ttl=3600)
 def reverse_geocode_full(lat: float, lng: float) -> Tuple[str, Dict[str, Any]]:
     """Return (formatted_address, raw_address_dict) for coordinates."""
+    key = (round(lat, 5), round(lng, 5))
+    now = time.monotonic()
+
+    with _cache_lock:
+        cached = _reverse_cache.get(key)
+        if cached and now - cached[0] < _CACHE_TTL_SECONDS:
+            return cached[1], dict(cached[2])
+
     try:
-        loc = _get_geolocator().reverse((round(lat, 5), round(lng, 5)), language="en")
+        loc = _get_geolocator().reverse(key, language="en")
         if loc:
+            formatted = loc.address or ""
             raw_addr = getattr(loc, "raw", {}).get("address", {})
-            return loc.address or "", raw_addr
+            with _cache_lock:
+                _reverse_cache[key] = (now, formatted, dict(raw_addr))
+            return formatted, dict(raw_addr)
     except Exception:
         pass
     return "", {}

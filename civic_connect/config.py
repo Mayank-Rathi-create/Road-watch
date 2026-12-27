@@ -55,7 +55,7 @@ LEGACY_CATEGORY = "Pothole / road damage"  # reports saved before categories exi
 def get_local_now() -> datetime:
     """
     Return the current local datetime, honoring APP_TIMEZONE (default: Asia/Kolkata).
-    Returns a naive datetime for compatibility with Streamlit date & time pickers.
+    Returns a naive datetime for straightforward date/time form comparisons.
     """
     try:
         from zoneinfo import ZoneInfo
