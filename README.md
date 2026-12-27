@@ -85,9 +85,8 @@ pip install -r requirements.txt
 # Copy .env.example to .env and adjust if needed
 
 # 5. Launch the application
-streamlit run Civic-connect.py
-# or
 streamlit run app.py
+# (or legacy alias: streamlit run Road_Watch.py)
 ```
 
 The app will be accessible at `http://localhost:8501`.
@@ -98,15 +97,32 @@ The app will be accessible at `http://localhost:8501`.
 
 ```text
 Road-watch/
-├── .env.example         # Template for environment variables and API keys
-├── .gitignore            # Git exclusion rules for secrets, local reports, and uploads
-├── app.py               # Application launcher entrypoint
-├── Road_Watch.py        # Core Streamlit application logic
-├── requirements.txt     # Python dependencies
-├── README.md            # Project documentation
-├── assets/              # Static media assets
-│   └── background.png   # AI detection road background wallpaper
-└── uploads/             # Directory for processed report photos (tracked via .gitkeep)
+├── .env.example                 # Template for environment variables and API keys
+├── .gitignore                   # Git exclusion rules for secrets, local reports, and uploads
+├── app.py                       # Primary Streamlit entrypoint
+├── Road_Watch.py                # Legacy launcher wrapper -> civic_connect.ui.run_app()
+├── municipal_directory.py       # Legacy re-export wrapper -> civic_connect.municipalities
+├── requirements.txt             # Python dependencies
+├── README.md                    # Project documentation
+├── civic_connect/               # Organized application package
+│   ├── __init__.py
+│   ├── config.py                # Paths, env settings, categories, SLAs, timezone helper
+│   ├── storage.py               # JSON persistence, reference IDs, EXIF-stripping photo save
+│   ├── services.py              # Duplicate check, SLA/date math, formatting, mailto builder
+│   ├── geocoding.py             # Cached OpenStreetMap Nominatim forward/reverse geocoding
+│   ├── municipalities.py        # Nearest municipal office locator and search logic
+│   ├── data/
+│   │   └── municipalities.json  # Directory of municipal authorities across India
+│   └── ui/
+│       ├── __init__.py          # Page setup and tab orchestration (run_app)
+│       ├── state.py             # Session state defaults and pin/authority sync helpers
+│       ├── styles.py            # Background CSS and reusable HTML cards
+│       ├── report_tab.py        # Report submission workflow
+│       ├── map_tab.py           # Interactive overview map and recent reports list
+│       └── track_tab.py         # Complaint lookup and status timeline
+├── assets/                      # Static media assets
+│   └── background.png           # AI detection road background wallpaper
+└── uploads/                     # Directory for processed report photos (tracked via .gitkeep)
     └── .gitkeep
 ```
 
